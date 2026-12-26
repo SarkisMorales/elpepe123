@@ -29,8 +29,8 @@ function draw3d(name,cam,u={},drops=[]){const p=prog(name);gl.useProgram(p);gl.v
 // ---------- ESCENA 1 y 5: cara
 const NOS=[.142,-.20,.60];
 function camFace(t){const a=ss(1.5,2.6,t);const ro=[mix(2.0,1.75,lin(0,2,t)),-1.75,mix(5.0,4.7,lin(0,2,t))];
- const m1=[.30,-1.3,1.5];const p=ro.map((v,i)=>{const q=1-a;return q*q*v+2*q*a*m1[i]+a*a*[.142,-.33,.66][i]});
- return {ro:p,ta:V.mix(V.mix([.0,-.30,.4],[.142,-.16,.60],ss(1.5,2.1,t)),[.142,.3,.50],ss(2.15,2.5,t)),fov:mix(3.7,1.5,ss(1.6,2.45,t))};}
+ const m1=[.80,-1.15,2.3];const p=ro.map((v,i)=>{const q=1-a;return q*q*v+2*q*a*m1[i]+a*a*[.20,-.41,.83][i]});
+ return {ro:p,ta:V.mix(V.mix([.0,-.30,.4],[.142,-.16,.60],ss(1.5,2.1,t)),[.142,-.10,.58],ss(2.0,2.4,t)),fov:mix(3.7,1.5,ss(1.6,2.45,t))};}
 function face(t){const cam=camFace(t);const bottle=mix(2.2,.15,ss(0,.85,t))+ss(1.62,2.05,t)*3.2;const press=ss(.98,1.1,t)-ss(1.5,1.7,t);
  draw3d('FACE',cam,{uBottle:bottle,uPress:press});
  // rocío
@@ -71,7 +71,7 @@ const DR=[...Array(26)].map((_,i)=>{const o=[-.02+.12*(rnd(i+1)-.5),-.1+.1*(rnd(
  return {o,rd,t0:2.55+rnd(i+200)*.95,r:.032+.034*rnd(i+300),D:cast(o,rd,1)};});
 function cav1(t){const cam=camCav(t);const ds=[];let landed=0;
  for(const d of DR){const v=5.5,q=(t-d.t0)*v;if(q<0)continue;const D=Math.min(q,d.D);const p=V.add(d.o,V.mul(d.rd,D));let r=d.r;if(q>=d.D){landed++;const a=(q-d.D)/v;r*=1+.35*Math.exp(-a*7)*Math.sin(a*26);p[1]-=a*.03;}
-  ds.push([...p,r]);}
+  r*=ss(.3,1.0,V.len(V.sub(p,cam.ro)));if(q>=d.D)r=Math.max(r,d.r*.8);ds.push([...p,r]);}
  draw3d('CAVITY',cam,{uSwell:1+.012*Math.sin(t*7),uFilm:.75*ss(2.9,4.4,t),uGlow:.45},ds);}
 function cav2(t){const s=1-ss(7.15,8.25,t);const cam={ro:[-.03,.0,mix(-.7,.15,ss(7,8.9,t))],ta:[.1,-.05,4],fov:1.25};
  draw3d('CAVITY',cam,{uSwell:s,uFilm:.5*(1-ss(7.2,8.6,t)),uGlow:0});
@@ -112,7 +112,7 @@ function xf(a,b,t,A,B){ // fundido
 
 window.frame=async t=>{X.globalAlpha=1;let cam;
  if(t<3.5)xf(2.25,2.6,t,face,cav1);else if(t<5.5)xf(4.45,4.8,t,cav1,t=>{cam=vessel(t)});else if(t<8)xf(7.0,7.3,t,t=>{cam=vessel(t)},cav2);else xf(8.75,9.05,t,cav2,faceEnd);
- {const k=ss(2.05,2.4,t)*(1-ss(2.4,2.8,t));if(k>0){X.fillStyle=`rgba(14,1,2,${k*.8})`;X.fillRect(0,0,W,H);}}
+ {const k=ss(2.12,2.42,t)*(1-ss(2.42,2.8,t));if(k>0){X.fillStyle=`rgba(14,1,2,${k*.8})`;X.fillRect(0,0,W,H);}}
  shade();
  if(cam){label('Receptor',cam,recPos(6,t),150,-120,t,5.05,6.9);label('Vaso sanguíneo',cam,[1.7,-(Rv(t)+.2)*.8-.02,-.4],70,75,t,4.95,6.9);}
  caption('Se aplica el *descongestivo*',t,.25,2.1);

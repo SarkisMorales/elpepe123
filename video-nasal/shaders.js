@@ -147,8 +147,8 @@ vec3 scene(vec3 ro,vec3 rd){
  float fm=smoothstep(1.-uFilm*.75,1.-uFilm*.75+.12,fbm(p*2.7+2.)*1.15)*step(.001,uFilm);
  col=mix(col,col*vec3(.6,.95,1.)+vec3(.0,.12,.17)*att*.4,fm*.6);
  vec3 r=reflect(rd,n);vec3 hh=normalize(l-rd);float nh=max(dot(n,hh),0.);
- float sp=pow(nh,160.)*2.2+pow(nh,28.)*.22;sp*=mix(1.,1.6,fm);
- col+=sp*min(att,2.6)*a*vec3(1.,.94,.92);
+ float sp=pow(nh,160.)*2.2+pow(nh,28.)*.10;sp*=mix(1.,1.25,fm);sp*=min(att,2.)*.8;sp=.75*sp/(sp+.75);
+ col+=sp*a*vec3(1.,.94,.92);
  col+=pow(1.-max(dot(n,-rd),0.),3.)*vec3(.55,.16,.15)*att*.16*a;
  // luz al fondo cuando se abre
  float op=1.-s;float fog=1.-exp(-max(t-1.5,0.)*.16);col=mix(col,mix(vec3(.05,.005,.008),vec3(.13,.20,.24),op*op),fog*.85);
