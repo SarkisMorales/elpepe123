@@ -18,13 +18,14 @@ const V={add:(a,b)=>a.map((v,i)=>v+b[i]),sub:(a,b)=>a.map((v,i)=>v-b[i]),mul:(a,
 V.norm=a=>V.mul(a,1/V.len(a));
 const rnd=n=>{const s=Math.sin(n*127.1+11.7)*43758.5453;return s-Math.floor(s)};
 function project(cam,p){const f=V.norm(V.sub(cam.ta,cam.ro)),r=V.norm(V.cross([0,1,0],f)),v=V.cross(f,r),d=V.sub(p,cam.ro);
- const z=V.dot(d,f);return {x:W/2+V.dot(d,r)/z*cam.fov*H/2,y:H/2-V.dot(d,v)/z*cam.fov*H/2,z,k:cam.fov*H/2/z};}
-function draw3d(name,cam,u={},drops=[]){const p=prog(name);gl.useProgram(p);gl.viewport(0,0,G.width,G.height);const L=n=>gl.getUniformLocation(p,n);
- gl.uniform2f(L('uRes'),G.width,G.height);gl.uniform3fv(L('uRo'),cam.ro);gl.uniform3fv(L('uTa'),cam.ta);gl.uniform1f(L('uFov'),cam.fov);
- for(const k of ['uT','uSwell','uFilm','uR','uDock','uPress','uBottle','uGlow'])gl.uniform1f(L(k),u[k]??0);
+ const z=V.dot(d,f);return {x:W*VW/2+V.dot(d,r)/z*cam.fov*H/2,y:H/2-V.dot(d,v)/z*cam.fov*H/2,z,k:cam.fov*H/2/z};}
+let VW=1; // fracción del ancho que ocupa la vista (0.5 = pantalla partida)
+function draw3d(name,cam,u={},drops=[]){const p=prog(name),GW=Math.round(G.width*VW);gl.useProgram(p);gl.viewport(0,0,GW,G.height);const L=n=>gl.getUniformLocation(p,n);
+ gl.uniform2f(L('uRes'),GW,G.height);gl.uniform3fv(L('uRo'),cam.ro);gl.uniform3fv(L('uTa'),cam.ta);gl.uniform1f(L('uFov'),cam.fov);
+ for(const k of ['uT','uSwell','uFilm','uR','uDock','uPress','uBottle','uGlow','uMuc','uMode'])gl.uniform1f(L(k),u[k]??0);
  const a=new Float32Array(128);drops.slice(0,32).forEach((d,i)=>a.set(d,i*4));gl.uniform4fv(L('uDrops'),a);gl.uniform1i(L('uN'),Math.min(32,drops.length));
- gl.enable(gl.SCISSOR_TEST);const n=6;for(let i=0;i<n;i++){const y=Math.floor(G.height*i/n);gl.scissor(0,y,G.width,Math.ceil(G.height/n)+1);gl.drawArrays(gl.TRIANGLES,0,3);gl.flush();}
- X.imageSmoothingQuality='high';X.drawImage(G,0,0,W,H);}
+ gl.enable(gl.SCISSOR_TEST);const n=6;for(let i=0;i<n;i++){const y=Math.floor(G.height*i/n);gl.scissor(0,y,GW,Math.ceil(G.height/n)+1);gl.drawArrays(gl.TRIANGLES,0,3);gl.flush();}
+ X.imageSmoothingQuality='high';X.drawImage(G,0,0,GW,G.height,0,0,W*VW,H);}
 
 // ---------- ESCENA 1 y 5: cara
 const NOS=[.142,-.20,.60];
@@ -40,9 +41,10 @@ function face(t){const cam=camFace(t);const bottle=mix(2.2,.15,ss(0,.85,t))+ss(1
   X.fillStyle=`rgba(110,225,250,${al*.9})`;X.beginPath();X.arc(s.x,s.y,s.k*(.004+.007*rnd(i+3)),0,7);X.fill();
   const r=s.k*.05,g=X.createRadialGradient(s.x,s.y,0,s.x,s.y,r);g.addColorStop(0,`rgba(90,215,245,${al*.10})`);g.addColorStop(1,'rgba(120,220,255,0)');X.fillStyle=g;X.fillRect(s.x-r,s.y-r,2*r,2*r);}
  X.restore();}
-function stream(pts,head,tail,w,al){ // cinta de aire con cola
+const FRIO=['70,190,255','120,215,255','225,250,255'],CALIDO=['255,140,70','255,185,120','255,240,215'];
+function stream(pts,head,tail,w,al,C=FRIO){ // cinta de aire con cola
  const n=pts.length;const A=pts.map((p,i)=>{let q=0,c=0;for(let j=-4;j<=4;j++){const o=pts[i+j];if(o){q+=o.a??1;c++}}return Math.min(p.a??1,q/c)});
- for(const [mw,ma,col] of [[6,.07,'70,190,255'],[2.6,.17,'120,215,255'],[.8,.7,'225,250,255']]){for(let i=0;i<n-1;i++){const q=(i+.5)/(n-1);if(q>head||q<head-tail)continue;const k=(q-(head-tail))/tail;
+ for(const [mw,ma,col] of [[6,.07,C[0]],[2.6,.17,C[1]],[.8,.7,C[2]]]){for(let i=0;i<n-1;i++){const q=(i+.5)/(n-1);if(q>head||q<head-tail)continue;const k=(q-(head-tail))/tail;
   const a=al*Math.pow(Math.sin(Math.PI*k),.8)*ss(0,.22,q)*(1-ss(.9,1,q))*A[i]*ma;if(a<.004)continue;const lw=Math.max(.8,w*pts[i].k*mw*(.3+.7*k));
   const g=X.createLinearGradient(pts[i].x,pts[i].y,pts[i+1].x,pts[i+1].y);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},${a})`);
   X.strokeStyle=g;X.lineWidth=lw;X.beginPath();X.moveTo(pts[i].x,pts[i].y);X.lineTo(pts[i+1].x,pts[i+1].y);X.stroke();}}}

@@ -3,7 +3,7 @@ const COMMON = `#version 300 es
 precision highp float;
 out vec4 O;
 uniform vec2 uRes; uniform vec3 uRo, uTa; uniform float uFov, uT;
-uniform float uSwell, uFilm, uR, uDock, uPress, uBottle, uGlow;
+uniform float uSwell, uFilm, uR, uDock, uPress, uBottle, uGlow, uMuc, uMode;
 uniform vec4 uDrops[32]; uniform int uN;
 float h1(float n){return fract(sin(n)*43758.5453);}
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -24,16 +24,31 @@ vec3 bump(vec3 p,vec3 n,float f,float a){vec2 e=vec2(.02/f*4.,0);float b=fbm(p*f
  vec3 g=vec3(fbm((p+e.xyy)*f)-b,fbm((p+e.yxy)*f)-b,fbm((p+e.yyx)*f)-b)/e.x;return normalize(n-a*(g-n*dot(g,n)));}
 float box(vec3 r,vec3 d,float w){return smoothstep(w,w*.6,length(cross(r,d)))*step(0.,dot(r,d));}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-// gotas del medicamento: esferas analíticas
+// virus y polen: esfera con espículas, trazada dentro de su esfera envolvente (uMode 2)
+float spk(vec3 q,float pol,out float tip){float d=length(q)-(pol>.5?.74:.64);vec3 n=normalize(q),b=n;float m=-1.;
+ for(int k=0;k<34;k++){float y=1.-(float(k)+.5)/17.,a=float(k)*2.39996;vec3 v=vec3(cos(a)*sqrt(1.-y*y),y,sin(a)*sqrt(1.-y*y));float e=dot(n,v);if(e>m){m=e;b=v;}}
+ float s=pol>.5?cap2(q,b*.66,b*.97,.13,.015):min(cap(q,b*.6,b*.84,.035),length(q-b*.88)-.095);tip=smoothstep(.05,-.02,s-d);return smin(d,s,.06);}
+vec3 virus(vec3 ro,vec3 rd,float t,vec3 col){float best=t;
+ for(int i=0;i<uN;i++){vec4 s=uDrops[i];if(s.w<=0.)continue;vec3 o=ro-s.xyz;float b=dot(o,rd),h=b*b-dot(o,o)+s.w*s.w;if(h<=0.)continue;
+  h=sqrt(h);float k=(max(-b-h,.02))/s.w,k1=(-b+h)/s.w;if(k*s.w>best)continue;float pol=mod(float(i),2.),tip,d=1.;vec3 q;mat2 A=rot(float(i)*1.7+uT*.5),B=rot(float(i)+uT*.35);
+  vec3 O1=o/s.w,D1=rd;O1.xy*=A;D1.xy*=A;O1.yz*=B;D1.yz*=B;
+  for(int j=0;j<30;j++){q=O1+D1*k;d=spk(q,pol,tip);if(d<.006||k>k1)break;k+=d*.8;}
+  if(d<.02&&k*s.w<best){best=k*s.w;vec2 e=vec2(.01,0);float z;vec3 n=normalize(vec3(spk(q+e.xyy,pol,z)-d,spk(q+e.yxy,pol,z)-d,spk(q+e.yyx,pol,z)-d));
+   vec3 l=normalize(vec3(-.3,.75,-.6));l.xy*=A;l.yz*=B;float w=dot(n,l);
+   vec3 al=pol>.5?mix(vec3(.95,.58,.06),vec3(1.,.80,.25),tip):mix(vec3(.16,.42,.10),vec3(.75,.88,.18),tip);
+   col=al*(smoothstep(-.4,1.,w)*1.5+.16)+pow(max(dot(n,normalize(l-D1)),0.),40.)*.5+pow(1.-max(dot(n,-D1),0.),3.)*al*.7;}}
+ return col;}
+// gotas del medicamento: esferas analíticas (uMode 1: señales de inflamación, en ámbar)
 vec3 drops(vec3 ro,vec3 rd,float t,vec3 col){
+ if(uMode>1.5)return virus(ro,rd,t,col);bool am=uMode>.5;vec3 gc=vec3(.05,.55,.75);if(am)gc=gc.zyx;
  float best=t;int id=-1;
  for(int i=0;i<uN;i++){vec4 s=uDrops[i];if(s.w<=0.)continue;vec3 o=ro-s.xyz;float b=dot(o,rd),c=dot(o,o)-s.w*s.w,h=b*b-c;
-  float tc=-b;if(tc>0.&&tc<t+s.w){float d2=max(c-b*b+s.w*s.w,0.);col+=vec3(.05,.55,.75)*uGlow*exp(-d2/(s.w*s.w)*.55)*.35;}
+  float tc=-b;if(tc>0.&&tc<t+s.w){float d2=max(c-b*b+s.w*s.w,0.);col+=gc*uGlow*exp(-d2/(s.w*s.w)*.55)*.35;}
   if(h>0.){float q=-b-sqrt(h);if(q>0.02&&q<best){best=q;id=i;}}}
  if(id>=0){vec4 s=uDrops[id];vec3 n=normalize(ro+rd*best-s.xyz),r=reflect(rd,n);float f=pow(1.-max(dot(n,-rd),0.),2.5);
   vec3 c=mix(vec3(.03,.55,.78),vec3(.02,.28,.6),.5-.5*n.y);
   c+=vec3(.15,.85,.95)*pow(max(dot(n,normalize(rd+vec3(0,-.7,0))),0.),2.)*.7;
-  c=mix(c,col+vec3(.05,.4,.55),.3);c+=f*vec3(.45,.95,1.)*.8;
+  if(am)c=c.zyx*vec3(1.15,.8,1.);c=mix(c,col+(am?vec3(.55,.3,.05):vec3(.05,.4,.55)),.3);c+=f*(am?vec3(1.,.85,.45):vec3(.45,.95,1.))*.8;
   c+=box(r,normalize(vec3(-.5,.8,-.5)),.3)*2.;c+=box(r,normalize(vec3(.7,.3,-.6)),.12)*1.;col=c;}
  return col;}
 vec3 scene(vec3 ro,vec3 rd);
@@ -118,6 +133,11 @@ float turb(vec3 p){float s=uSwell;
  float b=seg(p.xy,vec2(1.32,1.02),vec2(mix(1.32,mix(.78,.20,s),e2),mix(.75,.50,e2)),.2,mix(.16,mix(.14,.47,s),e2));
  float c=seg(p.xy,vec2(1.32,1.55),vec2(mix(1.32,mix(.7,.4,s),e3),1.2),.15,mix(.1,mix(.1,.26,s),e3));
  return smin(smin(a,b,.09),c,.09);}
+// moco: película irregular que se acumula + hilos entre las paredes
+float muco(vec3 p){return uMuc*smoothstep(.70-.20*uMuc,1.02-.20*uMuc,ns(p*vec3(1.9,1.25,1.5)+vec3(2.,uT*.12,5.))+.25*ns(p*4.1)-.12+.14*smoothstep(.2,-1.2,p.y))*smoothstep(-.1,1.3,p.z);}
+float hilo(vec3 p,vec3 a,vec3 b,float sag,float r){float h=clamp((p.x-a.x)/(b.x-a.x),0.,1.);p.y+=sag*4.*h*(1.-h);return cap(p,a,b,r*(.45+2.2*(h-.5)*(h-.5)*4.*.5));}
+float hilos(vec3 p){float k=uMuc;return min(min(hilo(p,vec3(-.86,.60,1.75),vec3(.42,.42,2.15),.20,.030*k),hilo(p,vec3(-.86,.16,1.6),vec3(.05,-.42,1.95),.10,.026*k)),
+ hilo(p,vec3(-.86,1.0,2.3),vec3(.6,.72,2.7),.24,.032*k));}
 float map(vec3 p){
  vec3 q=p;float back=smoothstep(6.,10.,q.z);q.y+=back*1.5;
  float ent=smoothstep(1.4,-.6,q.z);
@@ -125,7 +145,8 @@ float map(vec3 p){
  float w=-(length(max(b,0.))+min(max(b.x,b.y),0.)-.62);
  float d=smin(w,turb(p),.16);
  d-=uSwell*.10*exp(-pow((q.x+.7)*2.2,2.))*smoothstep(.5,2.,p.z);
- return d+wob(p)*.8;}
+ d+=wob(p)*.8;if(uMuc>.001){d-=.085*muco(p);if(uMuc>.3)d=smin(d,hilos(p)+.05*(1.-smoothstep(.3,.7,uMuc)),.07);}
+ return d;}
 vec3 scene(vec3 ro,vec3 rd){
  float t=.05,d=0.;for(int i=0;i<150;i++){d=map(ro+rd*t);if(d<.0008*t)break;t+=d*.6;if(t>13.)break;}
  vec3 p=ro+rd*min(t,13.);vec3 n0=nrm(p,.004),n=bump(p,n0,5.,.022);
@@ -146,12 +167,15 @@ vec3 scene(vec3 ro,vec3 rd){
  // película del medicamento
  float fm=smoothstep(1.-uFilm*.75,1.-uFilm*.75+.12,fbm(p*2.7+2.)*1.15)*step(.001,uFilm);
  col=mix(col,col*vec3(.6,.95,1.)+vec3(.0,.12,.17)*att*.4,fm*.6);
+ // moco: amarillento, translúcido y brillante
+ float mu=0.;if(uMuc>.001){mu=smoothstep(.04,.75,muco(p));if(uMuc>.3)mu=max(mu,smoothstep(.05,.0,hilos(p))*smoothstep(.3,.7,uMuc));
+  n=normalize(mix(n,n0,mu));vec3 mc=vec3(.60,.74,.22)*(smoothstep(-.6,1.,dot(n,l))*att*.62+.05)*mix(.5,1.,a);float th=pow(1.-max(dot(n,-rd),0.),1.5);col=mix(col,col*vec3(.50,.72,.42)+mc*mix(.38,.60,th),mu*.9);}
  vec3 r=reflect(rd,n);vec3 hh=normalize(l-rd);float nh=max(dot(n,hh),0.);
- float sp=pow(nh,160.)*2.2+pow(nh,28.)*.10;sp*=mix(1.,1.25,fm);sp*=min(att,2.)*.8;sp=.75*sp/(sp+.75);
+ float sp=pow(nh,160.)*2.2+pow(nh,28.)*.10;sp*=mix(1.,1.25,fm);sp+=mu*pow(nh,260.)*1.6;sp*=min(att,2.)*.8;float sm=uMode>1.5?.26:.75;sp=sm*sp/(sp+sm);if(mu>0.){vec3 nb=bump(p,n0,2.2,.05);vec3 rb=reflect(rd,nb);sp=mix(sp,.0,mu)+mu*(.55*pow(max(dot(rb,normalize(vec3(-.45,.75,-.35))),0.),26.)+.5*pow(max(dot(rb,normalize(vec3(.5,.55,-.6))),0.),60.)+.22*pow(1.-max(dot(nb,-rd),0.),3.))*min(att,1.3);}
  col+=sp*a*vec3(1.,.94,.92);
  col+=pow(1.-max(dot(n,-rd),0.),3.)*vec3(.55,.16,.15)*att*.16*a;
  // luz al fondo cuando se abre
- float op=1.-s;float fog=1.-exp(-max(t-1.5,0.)*.16);col=mix(col,mix(vec3(.05,.005,.008),vec3(.13,.20,.24),op*op),fog*.85);
+ float op=1.-s;float fog=1.-exp(-max(t-1.5,0.)*.16);col=mix(col,mix(vec3(.05,.005,.008),vec3(.13,.20,.24),op*op),uMode>1.5?mix(fog*.85,1.,smoothstep(6.5,11.5,t)):fog*.85);
  return drops(ro,rd,t,col);}
 `;
 const VESSEL = COMMON + `
@@ -187,7 +211,7 @@ vec3 scene(vec3 ro,vec3 rd){
   vec3 n=nrm(p0,.003);float a=ao(p0,n,.07);vec3 L=normalize(vec3(-.45,.85,-.65)),K=normalize(vec3(.8,-.2,-.7));
   vec3 al;float gs=60.,sp=.5;vec3 em=vec3(0);
   if(dc<dw&&dc<dr){al=vec3(.72,.03,.035);gs=45.;sp=.45;}
-  else if(dr<dw){al=mix(vec3(.95,.66,.25),vec3(.1,.75,.85),g);em=vec3(.0,.35,.45)*g*.8;}
+  else if(dr<dw){if(uMode>.5){al=mix(vec3(.55,.68,.78),vec3(1.,.42,.06),g);em=vec3(.55,.14,.0)*g*.8;}else{al=mix(vec3(.95,.66,.25),vec3(.1,.75,.85),g);em=vec3(.0,.35,.45)*g*.8;}}
   else{float r=length(p.yz)-rad(p.x);float bnd=.5+.5*cos(p.x*15.);
    vec3 mus=mix(vec3(.55,.12,.13),vec3(.86,.36,.31),bnd);vec3 inn=vec3(.50,.06,.07);
    al=mix(inn,mus,smoothstep(.02,.09,r));al=mix(al,vec3(.93,.62,.52),smoothstep(.04,.01,r)*smoothstep(-.02,.005,r)*.7);
